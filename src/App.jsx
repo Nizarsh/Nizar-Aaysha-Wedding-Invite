@@ -1,6 +1,6 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Moon } from "lucide-react";
+import { Moon, Pause, Play, RotateCcw } from "lucide-react";
 import { weddingConfig as c } from "./weddingConfig";
 import Envelope from "./components/Envelope";
 import EventCard from "./components/EventCard";
@@ -9,13 +9,65 @@ import { dayName, prettyDate } from "./utils";
 const Particles = lazy(() => import("./components/Particles"));
 export default function App() {
   const [opened, setOpened] = useState(false);
-  const music = useRef(null);
   const reduce = useReducedMotion();
+  const [autoScroll, setAutoScroll] = useState(false);
+  const [scrollComplete, setScrollComplete] = useState(false);
+  const music = useRef(null);
   const reveal = {
     hidden: { opacity: 1, y: reduce ? 0 : 24, clipPath: reduce ? "none" : "inset(0 0 12% 0)" },
     visible: { opacity: 1, y: 0, clipPath: "inset(0 0 0% 0)" }
   };
   const events = [["Nikah Ceremony", c.wedding], ["Valima Reception", c.reception]];
+
+  useEffect(() => {
+    if (opened) setAutoScroll(!reduce);
+  }, [opened, reduce]);
+
+  useEffect(() => {
+    if (!opened || !autoScroll) return undefined;
+
+    document.documentElement.classList.add("auto-scrolling");
+    let frame;
+    let previousTime;
+    const scroll = (time) => {
+      if (previousTime !== undefined) {
+        const elapsed = Math.min(time - previousTime, 100);
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        const nextPosition = Math.min(window.scrollY + elapsed * 0.036, maxScroll);
+        window.scrollTo(0, nextPosition);
+        if (nextPosition >= maxScroll) {
+          setAutoScroll(false);
+          setScrollComplete(true);
+          return;
+        }
+      }
+      previousTime = time;
+      frame = window.requestAnimationFrame(scroll);
+    };
+    const pauseOnInput = (event) => {
+      if (event.target instanceof Element && event.target.closest("[data-auto-scroll-control]")) return;
+      setAutoScroll(false);
+    };
+    const pauseOnKey = (event) => {
+      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) pauseOnInput(event);
+    };
+
+    frame = window.requestAnimationFrame(scroll);
+    window.addEventListener("wheel", pauseOnInput, { passive: true });
+    window.addEventListener("touchstart", pauseOnInput, { passive: true });
+    window.addEventListener("pointerdown", pauseOnInput);
+    window.addEventListener("keydown", pauseOnKey);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.documentElement.classList.remove("auto-scrolling");
+      window.removeEventListener("wheel", pauseOnInput);
+      window.removeEventListener("touchstart", pauseOnInput);
+      window.removeEventListener("pointerdown", pauseOnInput);
+      window.removeEventListener("keydown", pauseOnKey);
+    };
+  }, [opened, autoScroll]);
+
   return (<>
     <AnimatePresence>{!opened && <Envelope key="env" onOpenStart={() => music.current?.play()} onOpen={() => setOpened(true)} />}</AnimatePresence>
     {opened && <motion.main initial={{ opacity: 0, scale: reduce ? 1 : 0.99 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: reduce ? 0.01 : 1.1, ease: [0.22, 1, 0.36, 1] }}>
@@ -65,6 +117,25 @@ export default function App() {
           <motion.p initial={reveal.hidden} whileInView={reveal.visible} viewport={{ once: true, amount: 0.3 }} transition={{ duration: reduce ? 0.01 : 0.8, delay: reduce ? 0 : 0.32 }} className="font-serif text-xl mt-2">{c.brideName} &amp; {c.groomName}</motion.p>
         </div></footer>
     </motion.main>}
+    {opened && <button
+      type="button"
+      className="btn fixed bottom-4 right-4 z-40 shadow-lg"
+      data-auto-scroll-control
+      onClick={() => {
+        if (scrollComplete) {
+          document.documentElement.classList.add("auto-scrolling");
+          window.scrollTo(0, 0);
+          setScrollComplete(false);
+          setAutoScroll(true);
+        } else {
+          setAutoScroll((running) => !running);
+        }
+      }}
+      aria-label={scrollComplete ? "Restart automatic scrolling" : autoScroll ? "Pause automatic scrolling" : "Resume automatic scrolling"}
+    >
+      {scrollComplete ? <RotateCcw size={16} aria-hidden="true" /> : autoScroll ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+      <span>{scrollComplete ? "Replay" : autoScroll ? "Pause scroll" : "Resume scroll"}</span>
+    </button>}
     {c.music?.enabled && <Music ref={music} url={c.music.audioUrl} />}
   </>);
 }
