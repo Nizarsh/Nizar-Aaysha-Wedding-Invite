@@ -4,6 +4,7 @@
 
 :root{font-family:Inter,sans-serif;color:#554247;background:#FFF9F2;font-synthesis:none;text-rendering:optimizeLegibility}
 html,body{background:#FFF9F2;color:#554247;overflow-x:hidden;scroll-behavior:smooth}
+html.auto-scrolling{scroll-behavior:auto!important}
 .card{background:rgba(255,249,242,.88);backdrop-filter:blur(12px);border:1px solid rgba(214,185,130,.72);box-shadow:0 24px 60px -32px rgba(111,73,80,.34),inset 0 0 0 5px rgba(255,255,255,.52)}
 .gold-line{height:1px;width:150px;margin:1.25rem auto;background:linear-gradient(90deg,transparent,#D6B982,transparent);background-size:200% 100%;animation:gold-glint 8s ease-in-out infinite}
 .couple-name{font-size:clamp(1.125rem,5.6vw,2.625rem)}
